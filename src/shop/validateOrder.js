@@ -1,5 +1,8 @@
 export const PAYMENT_METHODS = ["card", "yape"];
 
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE = /^9\d{8}$/;
+
 // TODO (parte 2): validar un pedido COMPLETO y devolver TODOS los errores, cada uno como { field, code }.
 // Es la validación del SERVIDOR: el formulario puede repetirla para ayudar, pero esta es la que cuenta.
 //
@@ -18,5 +21,43 @@ export const PAYMENT_METHODS = ["card", "yape"];
 // Un pedido sin errores devuelve []. Un dato que no es texto (null, número) cuenta como inválido, no revienta.
 // Pista: las pruebas están en src/test/validateOrder.test.js.
 export function validateOrder(order, catalog) {
-  return [];
+  const errors = [];
+  const customer = order?.customer ?? {};
+
+  if (typeof customer.name !== "string" || customer.name.trim().length < 3) {
+    errors.push({ field: "name", code: "nombre" });
+  }
+  if (typeof customer.email !== "string" || !EMAIL.test(customer.email.trim())) {
+    errors.push({ field: "email", code: "email" });
+  }
+  if (typeof customer.phone !== "string" || !PHONE.test(customer.phone.trim())) {
+    errors.push({ field: "phone", code: "telefono" });
+  }
+  if (typeof customer.address !== "string" || customer.address.trim().length < 5) {
+    errors.push({ field: "address", code: "direccion" });
+  }
+
+  const lines = Array.isArray(order?.lines) ? order.lines : [];
+  if (lines.length === 0) {
+    errors.push({ field: "lines", code: "vacio" });
+  } else {
+    lines.forEach((line, i) => {
+      const product = catalog.find((p) => p.id === line?.productId);
+      if (!product) {
+        errors.push({ field: `lines[${i}]`, code: "producto" });
+        return;
+      }
+      if (!Number.isInteger(line?.qty) || line.qty < 1) {
+        errors.push({ field: `lines[${i}]`, code: "cantidad" });
+      }
+      if (Number.isInteger(line?.qty) && line.qty > product.stock) {
+        errors.push({ field: `lines[${i}]`, code: "stock" });
+      }
+    });
+  }
+
+  if (!PAYMENT_METHODS.includes(order?.payment?.method)) {
+    errors.push({ field: "payment", code: "pago" });
+  }
+  return errors;
 }
